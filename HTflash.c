@@ -89,6 +89,15 @@ static int      g_nlog=0, g_pct=-1, g_sel=0, g_state=0, g_scrW=800, g_scrH=480;
 static HFONT g_fMono,g_fBig;
 static DWORD g_secsz=512;
 
+/* WinCE coredll KHONG co TextOut/CreateFont -> dung ExtTextOutW/CreateFontIndirect */
+static void htout(HDC h,int x,int y,const WCHAR* s,int n){ ExtTextOutW(h,x,y,0,NULL,s,n,NULL); }
+static HFONT htfont(int ht,int weight,int pitch,const WCHAR* face){
+    LOGFONT lf; memset(&lf,0,sizeof(lf));
+    lf.lfHeight=ht; lf.lfWeight=weight; lf.lfCharSet=DEFAULT_CHARSET; lf.lfPitchAndFamily=(BYTE)pitch;
+    lstrcpyn(lf.lfFaceName,face,LF_FACESIZE);
+    return CreateFontIndirect(&lf);
+}
+
 static void paint(HDC hdc){
     RECT rc; HBRUSH bg; int i,y; HFONT old;
     rc.left=0;rc.top=0;rc.right=g_scrW;rc.bottom=g_scrH;
@@ -96,28 +105,28 @@ static void paint(HDC hdc){
     SetBkMode(hdc,TRANSPARENT);
     {RECT tb=rc;tb.bottom=40;bg=CreateSolidBrush(RGB(0x12,0x16,0x1c));FillRect(hdc,&tb,bg);DeleteObject(bg);}
     old=(HFONT)SelectObject(hdc,g_fBig);
-    SetTextColor(hdc,RGB(0xF7,0xA8,0x00));TextOut(hdc,12,8,TEXT("HT FLASH TOOL  v1.0"),19);
-    SetTextColor(hdc,C_DIM);TextOut(hdc,g_scrW-230,12,TEXT("DX140W-ACE  U9/U10"),18);
+    SetTextColor(hdc,RGB(0xF7,0xA8,0x00));htout(hdc,12,8,TEXT("HT FLASH TOOL  v1.0"),19);
+    SetTextColor(hdc,C_DIM);htout(hdc,g_scrW-230,12,TEXT("DX140W-ACE  U9/U10"),18);
     SelectObject(hdc,g_fMono);
     y=52;
-    for(i=0;i<g_nlog;++i){SetTextColor(hdc,g_col[i]);TextOut(hdc,14,y,g_log[i],lstrlen(g_log[i]));y+=20;}
+    for(i=0;i<g_nlog;++i){SetTextColor(hdc,g_col[i]);htout(hdc,14,y,g_log[i],lstrlen(g_log[i]));y+=20;}
     if(g_pct>=0){RECT b;int w;b.left=14;b.top=g_scrH-54;b.right=g_scrW-80;b.bottom=g_scrH-34;
         bg=CreateSolidBrush(RGB(0x20,0x28,0x32));FillRect(hdc,&b,bg);DeleteObject(bg);
         w=(b.right-b.left)*(g_pct>100?100:g_pct)/100;
         {RECT f=b;f.right=b.left+w;bg=CreateSolidBrush(g_pct>=100?RGB(0x2d,0xc8,0x6e):RGB(0xF7,0xA8,0x00));
          FillRect(hdc,&f,bg);DeleteObject(bg);}
         {WCHAR s[8];int n=wsprintf(s,TEXT("%d%%"),g_pct>100?100:g_pct);
-         SetTextColor(hdc,RGB(0xde,0xe6,0xee));TextOut(hdc,g_scrW-64,g_scrH-54,s,n);}}
+         SetTextColor(hdc,RGB(0xde,0xe6,0xee));htout(hdc,g_scrW-64,g_scrH-54,s,n);}}
     if(g_state==0){const WCHAR* it[3]={TEXT("[1] PROBE  liet ke store/partition  (chay dau tien)"),
                                         TEXT("[2] DUMP   doc U9/U10 -> USB   (AN TOAN)"),
                                         TEXT("[3] WRITE  ghi USB -> U9/U10  (NGUY HIEM)")};
         int k;SetTextColor(hdc,RGB(0xde,0xe6,0xee));
-        TextOut(hdc,14,g_scrH-158,TEXT("[<][>] chon   [Enter] chay   [Esc/Menu] thoat"),44);
+        htout(hdc,14,g_scrH-158,TEXT("[<][>] chon   [Enter] chay   [Esc/Menu] thoat"),44);
         for(k=0;k<3;++k){int yy=g_scrH-132+k*30;
             if(k==g_sel){RECT s;s.left=10;s.top=yy-3;s.right=g_scrW-10;s.bottom=yy+23;
                 bg=CreateSolidBrush(RGB(0x1c,0x24,0x2e));FillRect(hdc,&s,bg);DeleteObject(bg);
                 SetTextColor(hdc,RGB(0xF7,0xA8,0x00));}else SetTextColor(hdc,RGB(0xc0,0xcb,0xd6));
-            TextOut(hdc,20,yy,it[k],lstrlen(it[k]));}}
+            htout(hdc,20,yy,it[k],lstrlen(it[k]));}}
     SelectObject(hdc,old);
 }
 static void ui_line(COLORREF c,const WCHAR* fmt,...){
@@ -259,8 +268,8 @@ int WINAPI WinMain(HINSTANCE hI,HINSTANCE hP,LPWSTR cmd,int show){
     WNDCLASS wc; MSG msg;
     g_scrW=GetSystemMetrics(SM_CXSCREEN);if(g_scrW<=0)g_scrW=800;
     g_scrH=GetSystemMetrics(SM_CYSCREEN);if(g_scrH<=0)g_scrH=480;
-    g_fMono=CreateFont(16,0,0,0,FW_NORMAL,0,0,0,DEFAULT_CHARSET,0,0,0,FIXED_PITCH,TEXT("Courier New"));
-    g_fBig =CreateFont(24,0,0,0,FW_BOLD,  0,0,0,DEFAULT_CHARSET,0,0,0,DEFAULT_PITCH,TEXT("Tahoma"));
+    g_fMono=htfont(16,FW_NORMAL,FIXED_PITCH,TEXT("Courier New"));
+    g_fBig =htfont(24,FW_BOLD,DEFAULT_PITCH,TEXT("Tahoma"));
     memset(&wc,0,sizeof(wc));wc.lpfnWndProc=WndProc;wc.hInstance=hI;
     wc.hbrBackground=(HBRUSH)GetStockObject(BLACK_BRUSH);wc.lpszClassName=TEXT("HTFLASH");
     RegisterClass(&wc);
