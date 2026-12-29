@@ -1,0 +1,69 @@
+name: Build HTflash.exe (WinCE ARM)
+
+# Chay tay: tab Actions -> "Build HTflash.exe" -> Run workflow
+# Hoac tu chay khi sua HTflash.c
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'HTflash.c'
+      - '.github/workflows/build.yml'
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      # Cache toolchain cegcc da build (lan sau khong build lai ~30 phut)
+      - name: Cache cegcc toolchain
+        id: cache
+        uses: actions/cache@v4
+        with:
+          path: ~/cegcc
+          key: cegcc-arm-mingw32ce-m32-v1
+
+      - name: Install deps
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential flex bison texinfo libtool autoconf automake gawk \
+            libgmp-dev libmpfr-dev libmpc-dev git wget ca-certificates file python3
+
+      - name: Build cegcc (arm-mingw32ce) [chi khi chua cache]
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          git clone --depth 1 https://github.com/m32/cegcc-build.git
+          cd cegcc-build
+          git submodule update --init --recursive --depth 1
+          ./build_cf.sh "$HOME/cegcc" arm-mingw32ce
+
+      - name: Compile HTflash.exe
+        run: |
+          export PATH="$HOME/cegcc/bin:$PATH"
+          which arm-mingw32ce-gcc
+          arm-mingw32ce-gcc -O2 -mwindows -DUNICODE -D_UNICODE \
+            -o HTflash.exe HTflash.c -lcoredll
+          ls -la HTflash.exe
+          file HTflash.exe || true
+
+      - name: Verify PE (phai la ARM CE, subsystem 9)
+        run: |
+          python3 - <<'PY'
+          import struct
+          d=open("HTflash.exe","rb").read()
+          pe=struct.unpack_from("<I",d,0x3c)[0]
+          assert d[pe:pe+4]==b"PE\0\0","khong phai PE"
+          machine=struct.unpack_from("<H",d,pe+4)[0]
+          opt=pe+24
+          sub=struct.unpack_from("<H",d,opt+68)[0]
+          print("machine=0x%04x  subsystem=%d"%(machine,sub))
+          ok = machine in (0x01c0,0x01c2) and sub==9
+          print("==> ARM WinCE GUI: OK" if ok else "==> WARN: may/subsystem la: %x/%d"%(machine,sub))
+          PY
+
+      - name: Upload HTflash.exe
+        uses: actions/upload-artifact@v4
+        with:
+          name: HTflash-exe
+          path: HTflash.exe

@@ -1,0 +1,18 @@
+[VersionInfo]
+Version=VMGP9999
+Model=DX140W-ACE
+Desc=HT FLASH TOOL
+
+; Monitor doc file nay trong \Harddisk\DoosanVGPUpdate\ (USB o CN6),
+; hien Version (dang VMGP%04d), roi nap & chay:
+;     \Harddisk\DoosanVGPUpdate\BIN\GPProgramUpdate_CSM.exe
+;
+; => Dat HTflash.exe (da build) vao \BIN\ va DOI TEN thanh
+;    GPProgramUpdate_CSM.exe  de may tu chay.
+;
+; Cau truc USB (FAT32):
+;   \DoosanVGPUpdate\update.inf          (file nay)
+;   \DoosanVGPUpdate\BIN\GPProgramUpdate_CSM.exe   (= HTflash.exe doi ten)
+;
+; LUU Y: format update.inf that cua Doosan co the khac. Neu may khong nhan,
+; lay 1 goi update Doosan that lam mau, chi thay EXE trong \BIN\.
