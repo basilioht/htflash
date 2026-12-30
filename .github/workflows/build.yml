@@ -42,7 +42,7 @@ jobs:
         run: |
           export PATH="$HOME/cegcc/bin:$PATH"
           which arm-mingw32ce-gcc
-          arm-mingw32ce-gcc -O2 -DUNICODE -D_UNICODE \
+          arm-mingw32ce-gcc -O2 -mthumb -mthumb-interwork -DUNICODE -D_UNICODE \
             -o HTflash.exe HTflash.c -lcoredll
           ls -la HTflash.exe
           file HTflash.exe || true
